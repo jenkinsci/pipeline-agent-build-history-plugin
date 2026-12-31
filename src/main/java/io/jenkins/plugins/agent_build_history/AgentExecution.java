@@ -12,12 +12,15 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import org.jenkinsci.plugins.workflow.actions.ErrorAction;
+import org.jenkinsci.plugins.workflow.actions.LabelAction;
 import org.jenkinsci.plugins.workflow.actions.TimingAction;
 import org.jenkinsci.plugins.workflow.flow.FlowExecution;
 import org.jenkinsci.plugins.workflow.graph.BlockEndNode;
 import org.jenkinsci.plugins.workflow.graph.BlockStartNode;
 import org.jenkinsci.plugins.workflow.graph.FlowNode;
+import org.jenkinsci.plugins.workflow.graph.StepNode;
 import org.jenkinsci.plugins.workflow.job.WorkflowRun;
+import org.jenkinsci.plugins.workflow.steps.StepDescriptor;
 import org.kohsuke.accmod.Restricted;
 import org.kohsuke.accmod.restrictions.NoExternalUse;
 import org.kohsuke.stapler.export.Exported;
@@ -176,6 +179,27 @@ public class AgentExecution implements Comparable<AgentExecution> {
 
     public String getNodeName() {
       return nodeName;
+    }
+
+    @CheckForNull
+    @Exported
+    public String getStageName() {
+      FlowNode node = getStartNode();
+      if (node != null) {
+        for (BlockStartNode block : node.iterateEnclosingBlocks()) {
+          // Parallel branches also have labels. Only use the closest enclosing stage.
+          if (block instanceof StepNode step) {
+            StepDescriptor descriptor = step.getDescriptor();
+            if (descriptor != null && "stage".equals(descriptor.getFunctionName())) {
+              LabelAction label = block.getAction(LabelAction.class);
+              if (label != null) {
+                return label.getDisplayName();
+              }
+            }
+          }
+        }
+      }
+      return null;
     }
 
     @Exported(name = "status")

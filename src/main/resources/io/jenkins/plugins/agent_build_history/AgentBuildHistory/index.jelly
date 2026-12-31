@@ -191,9 +191,11 @@
                       <l:icon src="symbol-chevron-down" id="chevron-down" alt="${%Show all Agents}"/>
                     </button>
                   </div>
-                    <j:forEach var="node" items="${result.executions}">
-                    <div class="abh-hidden jenkins-hidden">
+                  <j:forEach var="node" items="${result.executions}">
+                    <div class="abh-hidden jenkins-hidden no-wrap">
                       Node: ${node.nodeId}
+                      <j:set var="stageName" value="${node.stageName}"/>
+                      <j:if test="${stageName != null}"> (${stageName})</j:if>
                     </div>
                   </j:forEach>
                 </j:if>

@@ -12,6 +12,8 @@ that was executed on that specific agent. It can also be due to a step on anothe
 
 A button is added behind the links to the run that allows to show all node steps executed on the agent. If any step
 inside the node steps closure failed the status is set to `Failure` and highlighted in red.
+For a `node` step inside a `stage`, the expanded view shows the name of the innermost enclosing stage
+beside the node ID. A `node` step outside a stage still shows just its ID.
  
 Looking at the output of this simple pipeline 
 ```
