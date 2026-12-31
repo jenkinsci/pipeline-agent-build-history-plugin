@@ -3,6 +3,7 @@ package io.jenkins.plugins.agent_build_history;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import hudson.model.Computer;
@@ -182,6 +183,36 @@ class AgentBuildHistoryTest {
 
     AgentExecution execution = executions.get(0);
     assertFalse(execution.getFlowNodes().isEmpty(), "Flow nodes should be tracked");
+    assertNull(execution.getFlowNodes().iterator().next().getStageName());
+  }
+
+  @Test
+  void testEnclosingStageInAgentHistory() throws Exception {
+    WorkflowJob job = jenkinsRule.createProject(WorkflowJob.class, "staged-pipeline");
+    job.setDefinition(new CpsFlowDefinition("""
+        stage('Outer') {
+          stage('Build & test') {
+            parallel linux: { node { echo 'Testing' } }
+          }
+        }
+        stage('Publish') { node { echo 'Publishing' } }
+        """, true));
+    jenkinsRule.buildAndAssertSuccess(job);
+
+    Computer computer = jenkinsRule.jenkins.getComputer("");
+    AgentBuildHistory history = new AgentBuildHistory(computer);
+    List<String> indexLines = BuildHistoryFileManager.readIndexFile("", AgentBuildHistoryConfig.get().getStorageDir());
+    List<AgentExecution> executions = history.getExecutionsForNode(indexLines, "", 1, 10, "startTime", "desc", "all");
+    var nodes = executions.get(0).getFlowNodes();
+    assertEquals(List.of("Publish", "Build & test"), nodes.stream()
+        .map(AgentExecution.FlowNodeExecution::getStageName).toList());
+
+    try (var client = jenkinsRule.createWebClient().withJavaScriptEnabled(false)) {
+      var page = client.goTo(computer.getUrl() + history.getUrlName() + "/");
+      for (var node : nodes) {
+        assertTrue(page.getBody().getTextContent().contains("(" + node.getStageName() + ")"));
+      }
+    }
   }
 
   @Test
